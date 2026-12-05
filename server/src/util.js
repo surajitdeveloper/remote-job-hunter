@@ -60,7 +60,28 @@ export function stripHtml(html = '') {
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const BAD_EMAIL = /(noreply|no-reply|donotreply|example\.|sentry|wixpress|\.png|\.jpg|\.gif|privacy@|legal@|abuse@|support@remoteok|@remotive|@weworkremotely|@himalayas|@jobicy|@arbeitnow)/i;
 
-/** Find an email the posting asks applicants to write to (if any). */
+/** Find an email the posting asks applicants to write to or recruiter email via text / Google search snippets (if any). */
+export async function findRecruiterEmail(company, title, description = '') {
+  // First check if an apply email is already extractable from the job description
+  const direct = extractApplyEmail(description);
+  if (direct) return direct;
+
+  // Otherwise, query Google search public API / DuckDuckGo HTML Lite for recruiter/careers email
+  try {
+    const query = encodeURIComponent(`${company} ${title} recruiter email contact apply`);
+    const res = await fetch(`https://html.duckduckgo.com/html/?q=${query}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const emails = [...new Set((html.match(EMAIL_RE) || []).map((e) => e.toLowerCase()))].filter((e) => !BAD_EMAIL.test(e));
+    if (emails.length > 0) return emails[0];
+  } catch (e) {
+    // ignore search lookup failure
+  }
+  return null;
+}
+
 export function extractApplyEmail(...texts) {
   const joined = texts.filter(Boolean).join('\n');
   const mailto = joined.match(/mailto:([^"'?\s>]+)/i);
@@ -71,7 +92,7 @@ export function extractApplyEmail(...texts) {
   // Prefer an email that appears near apply/CV/resume wording
   const near = found.find((e) => {
     const i = plain.toLowerCase().indexOf(e);
-    return /(apply|send|cv|resume|résumé|application|careers|jobs|hiring)/i.test(plain.slice(Math.max(0, i - 160), i + 40));
+    return /(apply|send|cv|resume|résumé|application|careers|jobs|hiring|recruiter|talent)/i.test(plain.slice(Math.max(0, i - 160), i + 40));
   });
   return near || (found.length === 1 ? found[0] : null);
 }

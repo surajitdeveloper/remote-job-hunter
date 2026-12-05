@@ -4,6 +4,7 @@ import { annotate } from './matching.js';
 import { scoreJob, draftApplication } from './ai.js';
 import { getCv, cvAttachment } from './cv.js';
 import { sendEmail, outlookStatus } from './outlook.js';
+import { findRecruiterEmail } from './util.js';
 
 /*
  * Application statuses:
@@ -31,6 +32,12 @@ export async function analyzeJob(job) {
   const status = prev && keep.includes(prev.status) ? prev.status : result.score < minMatchScore ? 'low_match' : 'scored';
   return upsertApplication(job.id, { ...result, status, job: snapshot(job) });
 }
+
+  let applyEmail = job.applyEmail || prev?.to || '';
+  if (!applyEmail) {
+    applyEmail = await findRecruiterEmail(job.company, job.title, job.description);
+    if (applyEmail) job.applyEmail = applyEmail;
+  }
 
 export async function draftForJob(job) {
   const prev = getApplications()[job.id];
