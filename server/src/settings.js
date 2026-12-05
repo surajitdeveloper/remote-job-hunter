@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
     jobicy: true,
     himalayas: true,
     weworkremotely: true,
+    ats: true,
   },
   llm: { provider: '', apiKey: '', model: '', baseUrl: '' },
   outlook: { method: '', clientId: '', tenant: '', smtpUser: '', smtpPass: '', gmailUser: '', gmailPass: '' },

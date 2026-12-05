@@ -97,7 +97,7 @@ export default function JobsView({ notify, version, meta, reload, goTo }) {
                 </div>
                 <div className="tags">
                   {j.salary && <span className="tag money">{j.salary}</span>}
-                  {j.applyEmail && <span className="tag email" title="Can be applied to by email from Outlook">✉ email apply</span>}
+                  {j.applyEmail && <span className="tag email" title="Can be applied to by email">✉ email apply</span>}
                   {j.matchedKeywords?.slice(0, 4).map((k) => <span key={k} className="tag kw">{k}</span>)}
                   <span className="tag src">{j.source}</span>
                 </div>
