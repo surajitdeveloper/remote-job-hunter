@@ -33,21 +33,22 @@ export async function analyzeJob(job) {
   return upsertApplication(job.id, { ...result, status, job: snapshot(job) });
 }
 
+export async function draftForJob(job) {
+  const prev = getApplications()[job.id];
+  const scored = prev?.score !== undefined ? prev : await analyzeJob(job);
+  
   let applyEmail = job.applyEmail || prev?.to || '';
   if (!applyEmail) {
     applyEmail = await findRecruiterEmail(job.company, job.title, job.description);
     if (applyEmail) job.applyEmail = applyEmail;
   }
 
-export async function draftForJob(job) {
-  const prev = getApplications()[job.id];
-  const scored = prev?.score !== undefined ? prev : await analyzeJob(job);
   const draft = await draftApplication(job);
   return upsertApplication(job.id, {
     ...draft,
     score: scored.score,
-    to: prev?.to || job.applyEmail || '',
-    status: job.applyEmail ? 'ready' : 'manual',
+    to: applyEmail,
+    status: applyEmail ? 'ready' : 'manual',
     job: snapshot(job),
     error: null,
   });
