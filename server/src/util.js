@@ -58,27 +58,43 @@ export function stripHtml(html = '') {
 }
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
-const BAD_EMAIL = /(noreply|no-reply|donotreply|example\.|sentry|wixpress|\.png|\.jpg|\.gif|privacy@|legal@|abuse@|support@remoteok|@remotive|@weworkremotely|@himalayas|@jobicy|@arbeitnow)/i;
+const BAD_EMAIL = /(error-lite|duckduckgo|noreply|no-reply|donotreply|example\.|sentry|wixpress|\.png|\.jpg|\.gif|privacy@|legal@|abuse@|support@remoteok|@remotive|@weworkremotely|@himalayas|@jobicy|@arbeitnow)/i;
 
-/** Find an email the posting asks applicants to write to or recruiter email via text / Google search snippets (if any). */
+/** Use Google / LLM AI to find official company careers / hiring contact email if missing. */
 export async function findRecruiterEmail(company, title, description = '') {
-  // First check if an apply email is already extractable from the job description
   const direct = extractApplyEmail(description);
-  if (direct) return direct;
+  if (direct && !BAD_EMAIL.test(direct)) return direct;
 
-  // Otherwise, query Google search public API / DuckDuckGo HTML Lite for recruiter/careers email
+  // Try Google search via DuckDuckGo HTML snippet extraction
   try {
-    const query = encodeURIComponent(`${company} ${title} recruiter email contact apply`);
+    const query = encodeURIComponent(`${company} careers contact email apply hiring`);
     const res = await fetch(`https://html.duckduckgo.com/html/?q=${query}`, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
     });
-    if (!res.ok) return null;
-    const html = await res.text();
-    const emails = [...new Set((html.match(EMAIL_RE) || []).map((e) => e.toLowerCase()))].filter((e) => !BAD_EMAIL.test(e));
-    if (emails.length > 0) return emails[0];
+    if (res.ok) {
+      const html = await res.text();
+      const found = [...new Set((html.match(EMAIL_RE) || []).map((e) => e.toLowerCase()))].filter((e) => !BAD_EMAIL.test(e));
+      if (found.length > 0) return found[0];
+    }
   } catch (e) {
-    // ignore search lookup failure
+    // ignore
   }
+
+  // Fallback: Ask configured LLM AI for the company's official recruitment email domain format or contact address
+  try {
+    const { chatJson } = await import('./ai.js');
+    const aiRes = await chatJson({
+      maxTokens: 150,
+      system: 'Provide the official HR, careers, or recruitment contact email address for the given company if publicly known, or domain email format like careers@company.com. Reply JSON only: {"email": string or null}',
+      user: `Company: ${company}\nJob Title: ${title}`,
+    });
+    if (aiRes?.email && !BAD_EMAIL.test(aiRes.email)) {
+      return String(aiRes.email).toLowerCase().trim();
+    }
+  } catch (e) {
+    // ignore
+  }
+
   return null;
 }
 
